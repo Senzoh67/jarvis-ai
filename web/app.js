@@ -8,8 +8,9 @@ const energyCore = document.getElementById("energy-core");
 const SpeechRecognition =
   window.SpeechRecognition || window.webkitSpeechRecognition;
 
-let recognition;
+let recognition = null;
 let isListening = false;
+let isSpeaking = false;
 
 function updateStatus(message) {
   statusText.textContent = message;
@@ -26,26 +27,34 @@ function speak(message) {
 
   const speech = new SpeechSynthesisUtterance(message);
   speech.lang = "en-US";
-  speech.rate = 0.92;
-  speech.pitch = 0.85;
+  speech.rate = 0.94;
+  speech.pitch = 0.88;
   speech.volume = 1;
 
   const voices = window.speechSynthesis.getVoices();
 
-  const maleVoice = voices.find(voice =>
-    /male|david|mark|daniel|alex|james/i.test(voice.name)
+  const preferredVoice = voices.find(voice =>
+    /david|daniel|mark|alex|james/i.test(voice.name)
   );
 
-  if (maleVoice) {
-    speech.voice = maleVoice;
+  if (preferredVoice) {
+    speech.voice = preferredVoice;
   }
 
   speech.onstart = () => {
+    isSpeaking = true;
     updateStatus("JARVIS SPEAKING");
     energyCore.classList.add("speaking");
   };
 
   speech.onend = () => {
+    isSpeaking = false;
+    energyCore.classList.remove("speaking");
+    updateStatus("VOICE SYSTEM READY");
+  };
+
+  speech.onerror = () => {
+    isSpeaking = false;
     energyCore.classList.remove("speaking");
     updateStatus("VOICE SYSTEM READY");
   };
@@ -57,33 +66,36 @@ function speak(message) {
 function processCommand(command) {
   const text = command.toLowerCase().trim();
 
-  if (text.includes("hello") || text.includes("hey jarvis")) {
-    speak("Hello. JARVIS MK-Three is online. How may I assist you?");
-  } else if (text.includes("your name")) {
+  if (/hello|hey jarvis|hi jarvis/.test(text)) {
+    speak("Good evening. JARVIS MK-Three is online. How may I assist you?");
+  } else if (/your name|who are you/.test(text)) {
     speak("I am JARVIS MK-Three, your personal intelligence system.");
-  } else if (text.includes("how are you")) {
-    speak("All systems are operational. I am ready to assist you.");
-  } else if (text.includes("time")) {
+  } else if (/how are you|system status/.test(text)) {
+    speak("All local voice systems are operational.");
+  } else if (/what time|current time|time now/.test(text)) {
     const time = new Date().toLocaleTimeString("en-US", {
       hour: "numeric",
       minute: "2-digit"
     });
     speak("The current time is " + time);
-  } else if (text.includes("date")) {
+  } else if (/what date|today's date|current date/.test(text)) {
     const date = new Date().toLocaleDateString("en-US", {
       weekday: "long",
       year: "numeric",
       month: "long",
       day: "numeric"
     });
-    speak("Today's date is " + date);
-  } else if (text.includes("stop speaking") || text.includes("be quiet")) {
+    speak("Today is " + date);
+  } else if (/stop speaking|be quiet|silence/.test(text)) {
     window.speechSynthesis.cancel();
+    isSpeaking = false;
+    energyCore.classList.remove("speaking");
     assistantMessage.textContent = "Standing by.";
     updateStatus("VOICE SYSTEM READY");
+  } else if (/help|what can you do/.test(text)) {
+    speak("I can respond to basic greetings, tell you the time and date, and report my local system status. My AI connection is not configured yet.");
   } else {
-    speak("I heard you say: " + command +
-      ". My conversational intelligence connection is not configured yet.");
+    speak("Command received. My advanced conversational intelligence is not connected yet.");
   }
 }
 
@@ -95,42 +107,59 @@ function stopListening() {
 
 function startListening() {
   if (!SpeechRecognition) {
-    speak("Speech recognition is not supported in this browser. Please try a compatible browser.");
+    assistantMessage.textContent =
+      "Speech recognition is unavailable in this browser.";
     updateStatus("MICROPHONE NOT SUPPORTED");
     return;
   }
 
   if (isListening) return;
 
+  if (isSpeaking) {
+    window.speechSynthesis.cancel();
+    isSpeaking = false;
+  }
+
   recognition = new SpeechRecognition();
   recognition.lang = "en-US";
   recognition.continuous = false;
-  recognition.interimResults = false;
+  recognition.interimResults = true;
   recognition.maxAlternatives = 1;
 
   recognition.onstart = () => {
     isListening = true;
     listenButton.textContent = "LISTENING...";
     updateStatus("LISTENING");
-    assistantMessage.textContent = "I am listening.";
+    assistantMessage.textContent = "Listening for your command...";
+    energyCore.classList.add("listening");
   };
 
   recognition.onresult = event => {
-    const command = event.results[0][0].transcript;
-    assistantMessage.textContent = "You said: " + command;
-    processCommand(command);
+    let transcript = "";
+
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      transcript += event.results[i][0].transcript;
+    }
+
+    assistantMessage.textContent = "Recognizing: " + transcript;
+
+    if (event.results[event.results.length - 1].isFinal) {
+      processCommand(transcript);
+    }
   };
 
   recognition.onerror = event => {
-    assistantMessage.textContent = "Voice recognition error: " + event.error;
+    assistantMessage.textContent =
+      "Microphone status: " + event.error;
     updateStatus("VOICE ERROR");
   };
 
   recognition.onend = () => {
     isListening = false;
     listenButton.textContent = "ACTIVATE JARVIS";
+    energyCore.classList.remove("listening");
 
-    if (statusText.textContent === "LISTENING") {
+    if (!isSpeaking) {
       updateStatus("VOICE SYSTEM READY");
     }
   };
@@ -140,7 +169,8 @@ function startListening() {
   } catch (error) {
     isListening = false;
     updateStatus("VOICE SYSTEM READY");
-    assistantMessage.textContent = "Could not start microphone. Please try again.";
+    assistantMessage.textContent =
+      "Could not activate microphone. Please try again.";
   }
 }
 
@@ -153,4 +183,5 @@ if ("speechSynthesis" in window) {
 }
 
 updateStatus("VOICE SYSTEM READY");
-assistantMessage.textContent = "Good evening. I am standing by.";
+assistantMessage.textContent =
+  "Good evening. JARVIS MK-Three is standing by.";
