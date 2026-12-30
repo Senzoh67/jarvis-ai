@@ -6,6 +6,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -202,7 +203,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             )
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to JARVIS")
+            putExtra(
+                RecognizerIntent.EXTRA_PROMPT,
+                "Speak to JARVIS"
+            )
         }
 
         try {
@@ -262,16 +266,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
             command.contains("open settings") -> {
                 try {
-                    startActivity(Intent(Intent.ACTION_SETTINGS))
+                    startActivity(Intent(Settings.ACTION_SETTINGS))
                     respond("Opening device settings.")
                 } catch (e: Exception) {
                     respond("I could not open settings.")
                 }
-            }
-
-            command.startsWith("open ") -> {
-                val appName = command.removePrefix("open ").trim()
-                openAppByName(appName)
             }
 
             command.contains("help") -> {
@@ -298,34 +297,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         } else {
             respond("$appName is not available on this device.")
         }
-    }
-
-    private fun openAppByName(appName: String) {
-        val apps = packageManager.getInstalledApplications(
-            PackageManager.GET_META_DATA
-        )
-
-        val match = apps.firstOrNull {
-            packageManager.getApplicationLabel(it)
-                .toString()
-                .equals(appName, ignoreCase = true)
-        }
-
-        if (match == null) {
-            respond("I couldn't find an app named $appName.")
-            return
-        }
-
-        val launchIntent =
-            packageManager.getLaunchIntentForPackage(match.packageName)
-
-        if (launchIntent == null) {
-            respond("That app cannot be opened from JARVIS.")
-            return
-        }
-
-        respond("Opening $appName.")
-        startActivity(launchIntent)
     }
 
     private fun respond(message: String) {
