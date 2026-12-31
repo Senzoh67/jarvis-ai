@@ -11,6 +11,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.util.Log
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
@@ -39,13 +40,31 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Initialize Firebase and App Check before using Firebase AI.
+        // Initialize Firebase.
         FirebaseApp.initializeApp(this)
 
-        FirebaseAppCheck.getInstance()
-            .installAppCheckProviderFactory(
-                DebugAppCheckProviderFactory.getInstance()
-            )
+        // Install Firebase App Check Debug Provider.
+        val appCheck = FirebaseAppCheck.getInstance()
+
+        appCheck.installAppCheckProviderFactory(
+            DebugAppCheckProviderFactory.getInstance()
+        )
+
+        // Request an App Check token to trigger the debug provider.
+        appCheck.getAppCheckToken(false)
+            .addOnSuccessListener {
+                Log.d(
+                    "JARVIS_AppCheck",
+                    "App Check token request succeeded."
+                )
+            }
+            .addOnFailureListener { exception ->
+                Log.e(
+                    "JARVIS_AppCheck",
+                    "App Check token request failed.",
+                    exception
+                )
+            }
 
         textToSpeech = TextToSpeech(this, this)
 
